@@ -50,6 +50,8 @@ features2d
 
 -sequoia
 
+heif x265
+
 abi_x86_32
 
 qemu_softmmu_targets_arm qemu_user_targets_arm
