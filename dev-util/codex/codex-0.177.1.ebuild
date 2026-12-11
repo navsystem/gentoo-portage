@@ -49,11 +49,10 @@ CHECKREQS_DISK_BUILD="20G"
 DESCRIPTION="Codex CLI - OpenAI's AI-powered coding agent"
 HOMEPAGE="https://github.com/openai/codex"
 
-# The 0.175.0-alpha.28 Cargo.lock matches 0.175.0 byte for byte.
-# Use this crate tarball until the stable one is published.
+# The 0.177.1 crate bundle is generated from the stable Cargo.lock.
 SRC_URI="
 	https://github.com/openai/${PN}/archive/rust-v${PV}.tar.gz -> ${PN}-${PV}.tar.gz
-	https://github.com/gentoo-zh-drafts/codex/releases/download/rust-v0.175.0-alpha.28/codex-rust-v0.175.0-alpha.28-crates.tar.xz
+	https://github.com/gentoo-zh-drafts/codex/releases/download/rust-v${PV}/codex-rust-v${PV}-crates.tar.xz
 	amd64? (
 		https://github.com/openai/codex/releases/download/rusty-v8-v${RUSTY_V8_TAG}/librusty_v8_ptrcomp_sandbox_release_x86_64-unknown-linux-musl.a.gz
 			-> rusty_v8_${RUSTY_V8_TAG}_librusty_v8_ptrcomp_sandbox_release_x86_64-unknown-linux-musl.a.gz
