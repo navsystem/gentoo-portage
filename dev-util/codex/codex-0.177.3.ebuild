@@ -49,7 +49,7 @@ CHECKREQS_DISK_BUILD="20G"
 DESCRIPTION="Codex CLI - OpenAI's AI-powered coding agent"
 HOMEPAGE="https://github.com/openai/codex"
 
-# The 0.177.1 crate bundle is generated from the stable Cargo.lock.
+# The 0.177.3 crate bundle is generated from the stable Cargo.lock.
 SRC_URI="
 	https://github.com/openai/${PN}/archive/rust-v${PV}.tar.gz -> ${PN}-${PV}.tar.gz
 	https://github.com/gentoo-zh-drafts/codex/releases/download/rust-v${PV}/codex-rust-v${PV}-crates.tar.xz
