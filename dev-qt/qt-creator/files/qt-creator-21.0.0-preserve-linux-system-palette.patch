@@ -1,0 +1,19 @@
+Do not replace the Linux desktop palette when Qt cannot report a color scheme.
+
+Qt Creator 21.0.0 unconditionally derives the application palette from the
+selected Creator theme on Linux.  This discards the KDE/Qt platform palette,
+which is used by other Qt applications.  Keep the pre-6edb54d96e98 behavior:
+only replace the palette when Qt reports a different light/dark scheme.
+
+--- a/src/libs/utils/theme/theme.cpp
++++ b/src/libs/utils/theme/theme.cpp
+@@ -47,9 +47,6 @@ static bool isOverridingPalette(const Theme *theme)
+     if (theme->flag(Theme::DerivePaletteFromTheme))
+         return true;
+     if (theme->flag(Theme::DerivePaletteFromThemeIfNeeded)) {
+-        // Linux system palette is unrelated to color scheme theme asks for or not reported at all
+-        if (HostOsInfo::isLinuxHost())
+-            return true;
+         const Qt::ColorScheme systemTheme = qGuiApp->styleHints()->colorScheme();
+         return systemTheme != Qt::ColorScheme::Unknown && systemTheme != theme->colorScheme();
+     }
