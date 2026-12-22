@@ -3,7 +3,7 @@
 
 EAPI=8
 
-inherit autotools xdg flag-o-matic toolchain-funcs plocale git-r3
+inherit meson xdg flag-o-matic toolchain-funcs plocale git-r3
 
 DESCRIPTION="DeaDBeeF is a modular audio player similar to foobar2000"
 HOMEPAGE="https://deadbeef.sourceforge.io/"
@@ -57,9 +57,13 @@ DEPEND="
 	opus? ( media-libs/opusfile )
 	pulseaudio? ( media-libs/libpulse )
 	pipewire? ( media-video/pipewire:= )
+	sc68? ( sys-libs/zlib )
 	vorbis? ( media-libs/libvorbis )
 	wavpack? ( media-sound/wavpack )
-	zip? ( dev-libs/libzip:= )
+	zip? (
+		dev-libs/libzip:=
+		sys-libs/zlib
+	)
 "
 
 RDEPEND="
@@ -67,18 +71,15 @@ RDEPEND="
 	${DEPEND}
 "
 
+# Upstream master uses Meson; the Autotools-only patches remain for release ebuilds.
 BDEPEND="
-	dev-util/intltool
+	dev-build/meson
+	dev-build/ninja
 	llvm-core/clang
-	>=sys-devel/gettext-0.21
+	nls? ( >=sys-devel/gettext-0.21 )
 	llvm-core/llvm
 	virtual/pkgconfig
 "
-
-PATCHES=(
-	"${FILESDIR}"/${PN}-1.10.1-drop-Werror.patch
-	"${FILESDIR}"/${PN}-1.10.1-update-gettext.patch
-)
 
 src_prepare() {
 	default
@@ -87,35 +88,9 @@ src_prepare() {
 		sed "/${1}/d" -i "${S}/po/LINGUAS" || die
 	}
 
-	drop_and_stub() {
-		einfo drop_and_stub "${1}"
-		rm -r "${1}" || die
-		mkdir "${1}" || die
-		cat > "${1}/Makefile.in" <<-EOF || die
-			all: nothing
-			install: nothing
-			nothing:
-		EOF
-	}
-
-	plocale_for_each_disabled_locale drop_from_linguas || die
-	mkdir ${S}/intl
-	cat <<- EOF > ${S}/intl/Makefile.in
-all: nothing
-install: nothing
-nothing
-EOF
-
-	eautopoint --force
-	eautoreconf
-
-	# Get rid of bundled gettext. (Avoid build failures with musl)
-	drop_and_stub "${S}/intl"
-
-	# Plugins that are undesired for whatever reason, candidates for unbundling and such.
-	for i in adplug alac dumb ffap mms gme mono2stereo psf shn sid soundtouch wma; do
-		drop_and_stub "${S}/plugins/${i}"
-	done
+	if use nls; then
+		plocale_for_each_disabled_locale drop_from_linguas || die
+	fi
 }
 
 src_configure () {
@@ -133,80 +108,82 @@ src_configure () {
 	export HOST_CXX="$(tc-getBUILD_CXX)"
 	tc-export CC CXX LD AR NM OBJDUMP RANLIB PKG_CONFIG
 
-	local myconf=(
-		"--disable-staticlink"
-		"--disable-portable"
-		"--disable-rpath"
+	local emesonargs=(
+		-Dstaticlink=false
+		-Dportable=false
+		-Dtests=disabled
+		-Dgtk2=disabled
+		-Dgtk3=enabled
+		-Dcoreaudio=disabled
+		-Dportaudio=disabled
+		-Dwaveout=disabled
+		-Ddefault_gui_plugin=GTK3
 
-		"--disable-adplug"
-		"--disable-alac"
-		"--disable-coreaudio"
-		"--disable-dumb"
-		"--disable-ffap"
-		"--disable-gme"
-		"--disable-gtk2"
-		"--disable-libmad"
-		"--disable-mms"
-		"--disable-mono2stereo"
-		"--disable-psf"
-		"--disable-shn"
-		"--disable-sid"
-		"--disable-sndfile"
-		"--disable-soundtouch"
-		"--disable-tta"
-		"--disable-vtx"
-		"--disable-wildmidi"
-		"--disable-wma"
+		-Dadplug=disabled
+		-Dalac=disabled
+		-Ddumb=disabled
+		-Dffap=disabled
+		-Dgme=disabled
+		-Dlibmad=disabled
+		-Dmms=disabled
+		-Dmono2stereo=disabled
+		-Dpsf=disabled
+		-Dshn=disabled
+		-Dsid=disabled
+		-Dsndfile=disabled
+		-Dsoundtouch=disabled
+		-Dtta=disabled
+		-Dvtx=disabled
+		-Dwildmidi=disabled
+		-Dwma=disabled
 
-		"$(use_enable alsa)"
-		"$(use_enable oss)"
-		"$(use_enable pulseaudio pulse)"
-		"$(use_enable mp3)"
-		"$(use_enable mp3 libmpg123)"
-		"$(use_enable nls)"
-		"$(use_enable vorbis)"
-		"$(use_enable flac)"
-		"$(use_enable supereq)"
-		"$(use_enable cdda)"
-		"$(use_enable cdda cdda-paranoia)"
-		"$(use_enable aac)"
-		"$(use_enable dts dca)"
-		"$(use_enable ffmpeg)"
-		"$(use_enable converter)"
-		"$(use_enable musepack)"
-		"$(use_enable notify)"
-		"$(use_enable nullout)"
-		"$(use_enable opus)"
-		"$(use_enable pulseaudio pulse)"
-		"$(use_enable pipewire)"
-		"$(use_enable sc68)"
-		"$(use_enable shellexec)"
-		"$(use_enable shellexec shellexecui)"
-		"$(use_enable lastfm lfm)"
-		"$(use_enable libretro)"
-		"$(use_enable libsamplerate src)"
-		"$(use_enable wavpack)"
-		"$(use_enable zip vfs-zip)"
+		$(meson_feature aac)
+		$(meson_feature alsa)
+		$(meson_feature cdda)
+		$(meson_feature cdda cdda_paranoia)
+		$(meson_feature converter)
+		$(meson_feature dts dca)
+		$(meson_feature ffmpeg)
+		$(meson_feature flac)
+		$(meson_feature hotkeys)
+		$(meson_feature lastfm lfm)
+		$(meson_feature libretro)
+		$(meson_feature libsamplerate src)
+		$(meson_feature mp3)
+		$(meson_feature mp3 libmpg123)
+		$(meson_feature musepack)
+		$(meson_feature notify)
+		$(meson_feature nullout)
+		$(meson_feature opus)
+		$(meson_feature oss)
+		$(meson_feature pipewire)
+		$(meson_feature pulseaudio pulse)
+		$(meson_feature sc68)
+		$(meson_feature shellexec)
+		$(meson_feature shellexec shellexecui)
+		$(meson_feature supereq)
+		$(meson_feature vorbis)
+		$(meson_feature wavpack)
+		$(meson_feature zip vfs_zip)
+		$(meson_use nls)
 
-		"--enable-gtk3"
-		"--enable-m3u"
-		"--enable-medialib"
-		"--enable-pltbrowser"
-		"--enable-rgscanner"
-		"--enable-shared"
-		"--enable-vfs-curl"
-		"--enable-artwork"
-		"--enable-artwork-network"
+		-Dm3u=enabled
+		-Dmedialib=enabled
+		-Dmpris=enabled
+		-Dlyrics=enabled
+		-Dpltbrowser=enabled
+		-Drgscanner=enabled
+		-Dvfs_curl=enabled
+		-Dartwork=enabled
+		-Dartwork_network=enabled
 	)
 
-	econf "${myconf[@]}"
+	meson_src_configure
 }
 
 src_install() {
-	default
-
-	find "${ED}" -name '*.la' -delete || die
+	meson_src_install
 
 	# if compressed, help doesn't work
-	docompress -x /usr/share/doc/${PF}
+	docompress -x /usr/share/doc/${PN}
 }
