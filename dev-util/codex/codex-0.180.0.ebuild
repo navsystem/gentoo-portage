@@ -23,14 +23,12 @@ declare -A GIT_CRATES=(
 	[crossterm]='https://github.com/openai-oss-forks/crossterm;dba8a0c326f197ff20ad2653cbecd736eb8374d0;crossterm-%commit%'
 	[h3]='https://github.com/hyperium/h3;e07e69412876f7e26f026bd75a48b2704d8c8283;h3-%commit%/h3'
 	[h3-quinn]='https://github.com/hyperium/h3;e07e69412876f7e26f026bd75a48b2704d8c8283;h3-%commit%/h3-quinn'
-	[mxc-sdk]='https://github.com/microsoft/mxc;c66201839d63cae2239db5e92f1f1d6076cf5181;mxc-%commit%/src/mxc-sdk'
+	[mxc-sdk]='https://github.com/microsoft/mxc;d666552e8d88074f337ac522973341221f5f15cb;mxc-%commit%/src/mxc-sdk'
 	[nucleo-matcher]='https://github.com/helix-editor/nucleo;4253de9faabb4e5c6d81d946a5e35a90f87347ee;nucleo-%commit%/matcher'
 	[nucleo]='https://github.com/helix-editor/nucleo;4253de9faabb4e5c6d81d946a5e35a90f87347ee;nucleo-%commit%'
-	[rmcp-macros]='https://github.com/modelcontextprotocol/rust-sdk;f68d901718a0df0d05ac8d205bc883d93f09aa3e;rust-sdk-%commit%/crates/rmcp-macros'
-	[rmcp]='https://github.com/modelcontextprotocol/rust-sdk;f68d901718a0df0d05ac8d205bc883d93f09aa3e;rust-sdk-%commit%/crates/rmcp'
+	[rmcp-macros]='https://github.com/modelcontextprotocol/rust-sdk;3a03a8418e431cea9329c0956e4f680c99e6047b;rust-sdk-%commit%/crates/rmcp-macros'
+	[rmcp]='https://github.com/modelcontextprotocol/rust-sdk;3a03a8418e431cea9329c0956e4f680c99e6047b;rust-sdk-%commit%/crates/rmcp'
 	[runfiles]='https://github.com/dzbarsky/rules_rust;b56cbaa8465e74127f1ea216f813cd377295ad81;rules_rust-%commit%/rust/runfiles'
-	[sqlx-core]='https://github.com/transact-rs/sqlx;10462fa4414c6c7f1ed1d39bb31678e3b726878c;sqlx-%commit%/sqlx-core'
-	[sqlx-sqlite]='https://github.com/transact-rs/sqlx;10462fa4414c6c7f1ed1d39bb31678e3b726878c;sqlx-%commit%/sqlx-sqlite'
 	[tokio-tungstenite]='https://github.com/openai-oss-forks/tokio-tungstenite;7a920470d62138955446b64220c7609e46ad770e;tokio-tungstenite-%commit%'
 	[tungstenite]='https://github.com/openai-oss-forks/tungstenite-rs;e19950ef7828cb311e6d51a6bedcebf0192e055c;tungstenite-rs-%commit%'
 	[v8]='https://github.com/openai-oss-forks/rusty_v8;90a65f887a0c0f048f3784afbcb320b373c8a2e0;rusty_v8-%commit%'
@@ -49,7 +47,7 @@ CHECKREQS_DISK_BUILD="20G"
 DESCRIPTION="Codex CLI - OpenAI's AI-powered coding agent"
 HOMEPAGE="https://github.com/openai/codex"
 
-# The 0.178.0 crate bundle is generated from the stable Cargo.lock.
+# The 0.180.0 crate bundle is generated from the stable Cargo.lock.
 SRC_URI="
 	https://github.com/openai/${PN}/archive/rust-v${PV}.tar.gz -> ${PN}-${PV}.tar.gz
 	https://github.com/gentoo-zh-drafts/codex/releases/download/rust-v${PV}/codex-rust-v${PV}-crates.tar.xz
@@ -75,8 +73,9 @@ PATCHES=( "${FILESDIR}"/codex-systemd-socket-activation.patch )
 LICENSE="Apache-2.0"
 # Dependent crate licenses
 LICENSE+="
-	Apache-2.0 Apache-2.0-with-LLVM-exceptions BSD-2 BSD Boost-1.0
-	CC0-1.0 CDLA-Permissive-2.0 ISC MIT MPL-2.0 Unicode-3.0 ZLIB
+	0BSD Apache-2.0 Apache-2.0-with-LLVM-exceptions BSD-2 BSD Boost-1.0
+	BZIP2 CC0-1.0 CDLA-Permissive-2.0 ISC MIT MPL-2.0 Unicode-3.0
+	Unicode-DFS-2016 WTFPL-2 ZLIB
 "
 SLOT="0"
 KEYWORDS="-* amd64 ~arm64"
@@ -132,8 +131,6 @@ src_prepare() {
 	[patch.crates-io]
 	crossterm = { path = "$(gen_git_crate_dir crossterm)" }
 	tokio-tungstenite = { path = "$(gen_git_crate_dir tokio-tungstenite)" }
-	sqlx-core = { path = "$(gen_git_crate_dir sqlx-core)" }
-	sqlx-sqlite = { path = "$(gen_git_crate_dir sqlx-sqlite)" }
 	tungstenite = { path = "$(gen_git_crate_dir tungstenite)" }
 	v8 = { path = "$(gen_git_crate_dir v8)" }
 	EOF
