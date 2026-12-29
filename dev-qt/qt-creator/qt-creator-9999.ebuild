@@ -98,6 +98,7 @@ BDEPEND="
 PATCHES=(
 	"${FILESDIR}"/${PN}-21.0.0-musl-no-execinfo.patch
 	"${FILESDIR}"/${PN}-20.0.1-libcxx23.patch
+	"${FILESDIR}"/${P}-project-encoding.patch
 )
 
 src_prepare() {
