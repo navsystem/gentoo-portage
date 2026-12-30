@@ -1,0 +1,79 @@
+--- a/src/plugins/projectexplorer/allprojectsfind.cpp
++++ b/src/plugins/projectexplorer/allprojectsfind.cpp
+@@ -60,16 +60,13 @@
+     QMap<FilePath, TextEncoding> encodings;
+     for (const Project *project : projects) {
+         const EditorConfiguration *config = project->editorConfiguration();
+-        TextEncoding projectEncoding = config->useGlobalSettings()
+-            ? Core::EditorManager::defaultTextEncoding()
+-            : config->textEncoding();
+         const FilePaths filteredFiles = filterFiles(project->files(
+             Core::Find::hasFindFlag(DontFindGeneratedFiles) ? Project::SourceFiles
+                                                             : Project::AllFiles));
+         for (const FilePath &fileName : filteredFiles) {
+             TextEncoding encoding = openEditorEncodings.value(fileName);
+             if (!encoding.isValid())
+-                encoding = projectEncoding;
++                encoding = config->encodingForFile(fileName);
+             encodings.insert(fileName, encoding);
+         }
+     }
+--- a/src/plugins/projectexplorer/editorconfiguration.cpp
++++ b/src/plugins/projectexplorer/editorconfiguration.cpp
+@@ -129,6 +129,37 @@
+     return d->m_textEncoding;
+ }
+ 
++TextEncoding EditorConfiguration::encodingForFile(const FilePath &filePath) const
++{
++    const auto absoluteFileEncoding = d->m_fileEncodingsAbsolute.constFind(
++        filePath.toUrlishString());
++    if (absoluteFileEncoding != d->m_fileEncodingsAbsolute.cend())
++        return absoluteFileEncoding.value();
++
++    const Project *project = ProjectManager::projectForFile(filePath);
++    const QString relativePath = project
++            ? filePath.relativePathFromDir(project->projectDirectory())
++            : QString();
++    const auto fileEncoding = d->m_fileEncodings.constFind(relativePath);
++    if (fileEncoding != d->m_fileEncodings.cend())
++        return fileEncoding.value();
++
++    QString normalizedRelativePath = relativePath;
++    while (normalizedRelativePath.startsWith("../"))
++        normalizedRelativePath.remove(0, 3);
++    for (auto it = d->m_fileEncodings.cbegin(); it != d->m_fileEncodings.cend(); ++it) {
++        QString normalizedKey = it.key();
++        while (normalizedKey.startsWith("../"))
++            normalizedKey.remove(0, 3);
++        if (normalizedKey == normalizedRelativePath
++                || normalizedRelativePath.endsWith('/' + normalizedKey))
++            return it.value();
++    }
++
++    return useGlobalSettings() ? Core::EditorManager::defaultTextEncoding()
++                               : d->m_textEncoding;
++}
++
+ ICodeStylePreferences *EditorConfiguration::codeStyle() const
+ {
+     return &d->m_defaultCodeStyle;
+@@ -283,7 +314,7 @@
+                 document->setEncoding(projectEncoding);
+             switchSettings(widget);
+             if (reloadWithProjectEncoding) {
+-                if (decodedWithFallback)
++                if (decodedWithFallback && !hasFileEncoding)
+                     document->reload();
+                 else
+                     document->reload(projectEncoding);
+--- a/src/plugins/projectexplorer/editorconfiguration.h
++++ b/src/plugins/projectexplorer/editorconfiguration.h
+@@ -43,6 +43,7 @@
+ 
+     // The default codec is returned in the case the project doesn't override it.
+     Utils::TextEncoding textEncoding() const;
++    Utils::TextEncoding encodingForFile(const Utils::FilePath &filePath) const;
+ 
+     UseGlobalAspect useGlobalSettings; // not {this}: excluded from container
+     TextEditor::StorageSettings storageSettings;
