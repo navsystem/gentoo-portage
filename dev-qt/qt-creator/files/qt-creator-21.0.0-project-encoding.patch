@@ -1,5 +1,5 @@
 diff --git a/src/plugins/genericprojectmanager/genericproject.cpp b/src/plugins/genericprojectmanager/genericproject.cpp
-index 0a644abf..d11bdb65 100644
+index 0a644abf..764c989b 100644
 --- a/src/plugins/genericprojectmanager/genericproject.cpp
 +++ b/src/plugins/genericprojectmanager/genericproject.cpp
 @@ -17,6 +17,7 @@
@@ -28,7 +28,7 @@ index 0a644abf..d11bdb65 100644
  
      FilePath findCommonSourceRoot();
      void refreshCppCodeModel();
-@@ -431,7 +434,13 @@ void GenericBuildSystem::parse(RefreshOptions options)
+@@ -431,7 +434,15 @@ void GenericBuildSystem::parse(RefreshOptions options)
      if (options & Files) {
          m_rawListEntries.clear();
          m_rawFileList = readLines(m_filesFilePath);
@@ -39,11 +39,13 @@ index 0a644abf..d11bdb65 100644
 +        for (auto it = fileEncodings.cbegin(); it != fileEncodings.cend(); ++it) {
 +            project()->editorConfiguration()->setFileEncoding(
 +                it.key().relativePathFromDir(projectDirectory()), TextEncoding(it.value().toUtf8()));
++            project()->editorConfiguration()->setFileEncodingAbsolute(
++                it.key().toUrlishString(), TextEncoding(it.value().toUtf8()));
 +        }
      }
  
      if (options & Configuration) {
-@@ -519,7 +528,9 @@ void GenericBuildSystem::refresh(RefreshOptions options)
+@@ -519,7 +530,9 @@ void GenericBuildSystem::refresh(RefreshOptions options)
   * absolute paths back to their original \a entries.
   */
  GenericBuildSystem::SourceFiles GenericBuildSystem::processEntries(
@@ -54,7 +56,7 @@ index 0a644abf..d11bdb65 100644
  {
      const Environment buildEnv = buildConfiguration()->environment();
      const MacroExpander *expander = buildConfiguration()->macroExpander();
-@@ -546,6 +557,16 @@ GenericBuildSystem::SourceFiles GenericBuildSystem::processEntries(
+@@ -546,6 +559,16 @@ GenericBuildSystem::SourceFiles GenericBuildSystem::processEntries(
              trimmedPath = trimmedPath.left(tagListPos).trimmed();
          }
  
@@ -71,7 +73,7 @@ index 0a644abf..d11bdb65 100644
          if (!seenFiles.insert(trimmedPath).second)
              continue;
  
-@@ -554,6 +575,8 @@ GenericBuildSystem::SourceFiles GenericBuildSystem::processEntries(
+@@ -554,6 +577,8 @@ GenericBuildSystem::SourceFiles GenericBuildSystem::processEntries(
              sourceFiles.append({absPath, tagsForFile});
              if (map)
                  map->insert(absPath, trimmedPath);
@@ -81,7 +83,7 @@ index 0a644abf..d11bdb65 100644
      }
      return sourceFiles;
 diff --git a/src/plugins/projectexplorer/editorconfiguration.cpp b/src/plugins/projectexplorer/editorconfiguration.cpp
-index f515ca74..99a4d055 100644
+index f515ca74..503d7220 100644
 --- a/src/plugins/projectexplorer/editorconfiguration.cpp
 +++ b/src/plugins/projectexplorer/editorconfiguration.cpp
 @@ -34,6 +34,7 @@ namespace ProjectExplorer {
@@ -92,15 +94,25 @@ index f515ca74..99a4d055 100644
  const Key kCodeStylePrefix("EditorConfiguration.CodeStyle.");
  const Key kCodeStyleCount("EditorConfiguration.CodeStyle.Count");
  
-@@ -45,6 +46,7 @@ struct EditorConfigurationPrivate
+@@ -45,6 +46,8 @@ struct EditorConfigurationPrivate
  
      ICodeStylePreferences m_defaultCodeStyle;
      TextEncoding m_textEncoding;
 +    QMap<QString, TextEncoding> m_fileEncodings;
++    QMap<QString, TextEncoding> m_fileEncodingsAbsolute;
  
      QMap<Id, ICodeStylePreferences *> m_languageCodeStylePreferences;
  };
-@@ -142,6 +144,11 @@ void EditorConfiguration::toMap(Store &map) const
+@@ -86,6 +89,8 @@ EditorConfiguration::EditorConfiguration()
+     connect(&extraEncodingSettings.defaultEncoding, &BaseAspect::changed, this, [this] {
+         setTextEncoding(extraEncodingSettings.defaultEncoding());
+     });
++    connect(Core::EditorManager::instance(), &Core::EditorManager::editorOpened,
++            this, [this](Core::IEditor *editor) { configureEditor(editor); });
+ 
+     useGlobalSettings.addOnChanged(this, [this] {
+         const bool use = useGlobalSettings();
+@@ -142,6 +147,11 @@ void EditorConfiguration::toMap(Store &map) const
  {
      map.insert(kUseGlobal, useGlobalSettings());
      map.insert(kCodec, d->m_textEncoding.name());
@@ -112,22 +124,24 @@ index f515ca74..99a4d055 100644
      map.insert(kCodeStyleCount, d->m_languageCodeStylePreferences.count());
  
      int i = 0;
-@@ -175,6 +182,14 @@ void EditorConfiguration::fromMap(const Store &map)
+@@ -175,6 +185,16 @@ void EditorConfiguration::fromMap(const Store &map)
      if (!d->m_textEncoding.isValid())
          d->m_textEncoding = Core::EditorManager::defaultTextEncoding();
  
-+    d->m_fileEncodings.clear();
-+    const QVariantMap fileEncodings = map.value(kCodecByFile).toMap();
-+    for (auto it = fileEncodings.cbegin(); it != fileEncodings.cend(); ++it) {
-+        const TextEncoding encoding(it.value().toByteArray());
-+        if (encoding.isValid())
-+            d->m_fileEncodings.insert(it.key(), encoding);
++    if (map.contains(kCodecByFile)) {
++        d->m_fileEncodings.clear();
++        const QVariantMap fileEncodings = map.value(kCodecByFile).toMap();
++        for (auto it = fileEncodings.cbegin(); it != fileEncodings.cend(); ++it) {
++            const TextEncoding encoding(it.value().toByteArray());
++            if (encoding.isValid())
++                d->m_fileEncodings.insert(it.key(), encoding);
++        }
 +    }
 +
      const int codeStyleCount = map.value(kCodeStyleCount, 0).toInt();
      for (int i = 0; i < codeStyleCount; ++i) {
          Store settingsIdMap = storeFromVariant(map.value(numberedKey(kCodeStylePrefix, i)));
-@@ -210,18 +225,26 @@ void EditorConfiguration::configureEditor(Core::IEditor *editor) const
+@@ -210,18 +230,51 @@ void EditorConfiguration::configureEditor(Core::IEditor *editor) const
      if (widget) {
          TextDocument *document = widget->textDocument();
          document->setCodeStyle(codeStyle(widget->languageSettingsId()));
@@ -137,15 +151,41 @@ index f515ca74..99a4d055 100644
 +                ? document->filePath().relativePathFromDir(project->projectDirectory())
 +                : QString();
 +        const auto fileEncoding = d->m_fileEncodings.constFind(relativePath);
-+        const bool hasFileEncoding = fileEncoding != d->m_fileEncodings.cend();
++        const auto absoluteFileEncoding = d->m_fileEncodingsAbsolute.constFind(
++            document->filePath().toUrlishString());
++        const bool hasAbsoluteFileEncoding = absoluteFileEncoding != d->m_fileEncodingsAbsolute.cend();
++        auto normalizedFileEncoding = d->m_fileEncodings.cend();
++        if (!hasAbsoluteFileEncoding && fileEncoding == d->m_fileEncodings.cend()) {
++            QString normalizedRelativePath = relativePath;
++            while (normalizedRelativePath.startsWith("../"))
++                normalizedRelativePath.remove(0, 3);
++            for (auto it = d->m_fileEncodings.cbegin(); it != d->m_fileEncodings.cend(); ++it) {
++                QString normalizedKey = it.key();
++                while (normalizedKey.startsWith("../"))
++                    normalizedKey.remove(0, 3);
++                if (normalizedKey == normalizedRelativePath
++                        || normalizedRelativePath.endsWith('/' + normalizedKey)) {
++                    normalizedFileEncoding = it;
++                    break;
++                }
++            }
++        }
++        const bool hasFileEncoding = hasAbsoluteFileEncoding
++                || fileEncoding != d->m_fileEncodings.cend()
++                || normalizedFileEncoding != d->m_fileEncodings.cend();
 +        if (!useGlobalSettings() || hasFileEncoding) {
-+            const TextEncoding projectEncoding = hasFileEncoding ? fileEncoding.value()
++            const TextEncoding projectEncoding = hasAbsoluteFileEncoding ? absoluteFileEncoding.value()
++                                                                  : fileEncoding != d->m_fileEncodings.cend()
++                                                                      ? fileEncoding.value()
++                                                                      : normalizedFileEncoding != d->m_fileEncodings.cend()
++                                                                          ? normalizedFileEncoding.value()
 +                                                                  : d->m_textEncoding;
              // On session restore, editors are reopened before the project has
              // finished loading, so a file may have been decoded with the global
              // default encoding instead of the project's. Re-read unmodified,
              // undecodable files now.
-             const bool reloadWithProjectEncoding = document->hasDecodingError()
+-            const bool reloadWithProjectEncoding = document->hasDecodingError()
++            const bool reloadWithProjectEncoding = hasFileEncoding
                      && !document->isModified()
 -                    && document->encoding() != d->m_textEncoding;
 -            document->setEncoding(d->m_textEncoding);
@@ -158,13 +198,14 @@ index f515ca74..99a4d055 100644
          }
      }
  }
-@@ -272,6 +295,19 @@ void EditorConfiguration::setTextEncoding(const TextEncoding &textEncoding)
+@@ -272,6 +325,28 @@ void EditorConfiguration::setTextEncoding(const TextEncoding &textEncoding)
      d->m_textEncoding = textEncoding;
  }
  
 +void EditorConfiguration::clearFileEncodings()
 +{
 +    d->m_fileEncodings.clear();
++    d->m_fileEncodingsAbsolute.clear();
 +}
 +
 +void EditorConfiguration::setFileEncoding(const QString &relativePath,
@@ -175,19 +216,28 @@ index f515ca74..99a4d055 100644
 +    d->m_fileEncodings.insert(relativePath, encoding);
 +}
 +
++void EditorConfiguration::setFileEncodingAbsolute(const QString &absolutePath,
++                                                  const TextEncoding &encoding)
++{
++    if (absolutePath.isEmpty() || !encoding.isValid())
++        return;
++    d->m_fileEncodingsAbsolute.insert(absolutePath, encoding);
++}
++
  void EditorConfiguration::slotAboutToRemoveProject(Project *project)
  {
      if (project->editorConfiguration() != this)
 diff --git a/src/plugins/projectexplorer/editorconfiguration.h b/src/plugins/projectexplorer/editorconfiguration.h
-index dabd507f..90206448 100644
+index dabd507f..89786dbd 100644
 --- a/src/plugins/projectexplorer/editorconfiguration.h
 +++ b/src/plugins/projectexplorer/editorconfiguration.h
-@@ -60,6 +60,8 @@ public:
+@@ -60,6 +60,9 @@ public:
      void fromMap(const Utils::Store &map) final;
  
      void setTextEncoding(const Utils::TextEncoding &textEncoding);
 +    void clearFileEncodings();
 +    void setFileEncoding(const QString &relativePath, const Utils::TextEncoding &encoding);
++    void setFileEncodingAbsolute(const QString &absolutePath, const Utils::TextEncoding &encoding);
  
  private:
      void slotAboutToRemoveProject(ProjectExplorer::Project *project);
