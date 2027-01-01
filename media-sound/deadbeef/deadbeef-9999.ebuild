@@ -114,6 +114,8 @@ src_configure () {
 		-Dtests=disabled
 		-Dgtk2=disabled
 		-Dgtk3=enabled
+		-Dcocoaui_gtk3=disabled
+		-Dcocoaui_gtk4=disabled
 		-Dcoreaudio=disabled
 		-Dportaudio=disabled
 		-Dwaveout=disabled
@@ -160,7 +162,6 @@ src_configure () {
 		$(meson_feature pulseaudio pulse)
 		$(meson_feature sc68)
 		$(meson_feature shellexec)
-		$(meson_feature shellexec shellexecui)
 		$(meson_feature supereq)
 		$(meson_feature vorbis)
 		$(meson_feature wavpack)
@@ -170,8 +171,6 @@ src_configure () {
 		-Dm3u=enabled
 		-Dmedialib=enabled
 		-Dmpris=enabled
-		-Dlyrics=enabled
-		-Dpltbrowser=enabled
 		-Drgscanner=enabled
 		-Dvfs_curl=enabled
 		-Dartwork=enabled
