@@ -1,4 +1,4 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2027 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 EAPI=8
@@ -11,6 +11,8 @@ DESCRIPTION="COIN-OR dynamic simplex linear program solver"
 HOMEPAGE="https://github.com/coin-or/DyLP/"
 SRC_URI="https://github.com/coin-or/${MY_PN}/archive/releases/${PV}.tar.gz
 	-> ${P}.tar.gz"
+S="${WORKDIR}/${MY_PN}-releases-${PV}/${MY_PN}"
+
 LICENSE="EPL-1.0"
 
 # major soname component
@@ -33,7 +35,7 @@ BDEPEND="virtual/fortran
 DEPEND="sci-libs/coinor-osi:="
 RDEPEND="${DEPEND}"
 
-S="${WORKDIR}/${MY_PN}-releases-${PV}/${MY_PN}"
+PATCHES=( "${FILESDIR}"/${P}-configure.patch )
 
 src_prepare() {
 	# Needed to make the --with-coin-instdir in src_configure happy.
@@ -54,9 +56,11 @@ src_configure() {
 	# https://github.com/coin-or/DyLP/issues/27
 	filter-lto
 
+	append-cflags -std=gnu17
+
 	local myeconfargs=(
 		--enable-dependency-linking
-		--with-coin-instdir="${ED}"/usr
+		--with-coin-instdir="${EPREFIX}"/usr
 		$(use_with doc dot)
 	)
 
@@ -74,9 +78,9 @@ src_test() {
 }
 
 src_install() {
-	use doc && HTML_DOC=("${BUILD_DIR}/doxydocs/html/")
+	use doc && HTML_DOCS=( doxydoc/html/* )
 
-	emake DESTDIR="${D}" install
+	default
 	find "${ED}" -type f -name '*.la' -delete || die
 
 	# Duplicate junk, and in the wrong location.
